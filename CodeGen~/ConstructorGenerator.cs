@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
@@ -15,7 +16,9 @@ namespace EgorLin.DIsolated.CodeGen
 		private const string ExtensionsType = "EgorLin.DIsolated.Core.Extensions.ExtensionsDiContainer";
 		private const string HintsType = "EgorLin.DIsolated.CodeGen.GeneratedConstructors";
 		private const string AttributeType = "EgorLin.DIsolated.CodeGen.GenerateConstructorAttribute";
+		private const string ClosedGenericAttributeType = "EgorLin.DIsolated.CodeGen.GenerateClosedGenericAttribute";
 		private const string ProviderType = "EgorLin.DIsolated.CodeGen.IGeneratedConstructorProvider";
+		private const string InstallersNamespace = "EgorLin.DIsolated.Installers";
 		private const string RuntimeInitializeAttribute = "UnityEngine.RuntimeInitializeOnLoadMethodAttribute";
 		private const string EditorInitializeAttribute = "UnityEditor.InitializeOnLoadMethodAttribute";
 
@@ -47,6 +50,18 @@ namespace EgorLin.DIsolated.CodeGen
 					transform: static (attributeContext, _) => attributeContext.TargetSymbol as INamedTypeSymbol)
 				.Where(static type => type != null);
 
+			var installers = context.SyntaxProvider
+				.CreateSyntaxProvider(
+					predicate: static (node, _) => node is ClassDeclarationSyntax cls && cls.BaseList != null,
+					transform: static (syntaxContext, cancellationToken) => ExtractInstaller(syntaxContext, cancellationToken))
+				.Where(static type => type != null);
+
+			var closedGenerics = context.SyntaxProvider
+				.CreateSyntaxProvider(
+					predicate: static (node, _) => IsGenericInvocation(node),
+					transform: static (syntaxContext, cancellationToken) => ExtractClosedGenerics(syntaxContext, cancellationToken))
+				.SelectMany(static (items, _) => items);
+
 			var dynamicBindings = context.SyntaxProvider
 				.CreateSyntaxProvider(
 					predicate: static (node, _) => IsCandidateInvocation(node),
@@ -55,11 +70,104 @@ namespace EgorLin.DIsolated.CodeGen
 
 			var combined = usage.Collect()
 				.Combine(attributed.Collect())
+				.Combine(installers.Collect())
+				.Combine(closedGenerics.Collect())
 				.Combine(context.CompilationProvider);
 
 			context.RegisterSourceOutput(combined, static (productionContext, source) => Emit(productionContext, source));
 			context.RegisterSourceOutput(dynamicBindings, static (productionContext, location) =>
 				productionContext.ReportDiagnostic(Diagnostic.Create(DynamicBindingDescriptor, location)));
+		}
+
+		private static bool IsGenericInvocation(SyntaxNode node)
+		{
+			if (node is not InvocationExpressionSyntax invocation)
+			{
+				return false;
+			}
+
+			return invocation.Expression is GenericNameSyntax ||
+			       (invocation.Expression is MemberAccessExpressionSyntax member && member.Name is GenericNameSyntax);
+		}
+
+		private static INamedTypeSymbol ExtractInstaller(GeneratorSyntaxContext context, CancellationToken cancellationToken)
+		{
+			var classSyntax = (ClassDeclarationSyntax)context.Node;
+			var symbol = context.SemanticModel.GetDeclaredSymbol(classSyntax, cancellationToken) as INamedTypeSymbol;
+
+			if (symbol == null || symbol.IsAbstract || symbol.IsUnboundGenericType || symbol.TypeParameters.Length > 0)
+			{
+				return null;
+			}
+
+			for (var baseType = symbol.BaseType; baseType != null; baseType = baseType.BaseType)
+			{
+				if (baseType.ContainingNamespace?.ToDisplayString() == InstallersNamespace &&
+				    (baseType.Name == "Installer" || baseType.Name == "InstallerIsolated"))
+				{
+					return symbol;
+				}
+			}
+
+			return null;
+		}
+
+		private static ImmutableArray<INamedTypeSymbol> ExtractClosedGenerics(
+			GeneratorSyntaxContext context,
+			CancellationToken cancellationToken)
+		{
+			var invocation = (InvocationExpressionSyntax)context.Node;
+			var symbol = context.SemanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol as IMethodSymbol;
+
+			if (symbol == null || !symbol.IsGenericMethod || symbol.TypeArguments.Length == 0)
+			{
+				return ImmutableArray<INamedTypeSymbol>.Empty;
+			}
+
+			for (var i = 0; i < symbol.TypeArguments.Length; i++)
+			{
+				var arg = symbol.TypeArguments[i];
+				if (arg.TypeKind == TypeKind.TypeParameter || arg.TypeKind == TypeKind.Error)
+				{
+					return ImmutableArray<INamedTypeSymbol>.Empty;
+				}
+			}
+
+			var attributes = symbol.OriginalDefinition.GetAttributes();
+			if (attributes.Length == 0)
+			{
+				return ImmutableArray<INamedTypeSymbol>.Empty;
+			}
+
+			ImmutableArray<INamedTypeSymbol>.Builder results = null;
+
+			for (var i = 0; i < attributes.Length; i++)
+			{
+				var attribute = attributes[i];
+
+				if (attribute.AttributeClass?.ToDisplayString() != ClosedGenericAttributeType ||
+				    attribute.ConstructorArguments.Length != 1)
+				{
+					continue;
+				}
+
+				if (attribute.ConstructorArguments[0].Value is not INamedTypeSymbol openGeneric)
+				{
+					continue;
+				}
+
+				var definition = openGeneric.OriginalDefinition;
+
+				if (definition.TypeParameters.Length != symbol.TypeArguments.Length)
+				{
+					continue;
+				}
+
+				results ??= ImmutableArray.CreateBuilder<INamedTypeSymbol>();
+				results.Add(definition.Construct(symbol.TypeArguments.ToArray()));
+			}
+
+			return results == null ? ImmutableArray<INamedTypeSymbol>.Empty : results.ToImmutable();
 		}
 
 		private static Location FindDynamicBinding(GeneratorSyntaxContext context, CancellationToken cancellationToken)
@@ -182,7 +290,12 @@ namespace EgorLin.DIsolated.CodeGen
 			return model.GetTypeInfo(typeOf.Type, cancellationToken).Type as INamedTypeSymbol;
 		}
 
-		private static void Emit(SourceProductionContext context, ((ImmutableArray<INamedTypeSymbol> Usage, ImmutableArray<INamedTypeSymbol> Attributed) Candidates, Compilation Compilation) source)
+		private static void Emit(
+			SourceProductionContext context,
+			((((ImmutableArray<INamedTypeSymbol> Usage, ImmutableArray<INamedTypeSymbol> Attributed) Pair1,
+				ImmutableArray<INamedTypeSymbol> Installers) Pair2,
+				ImmutableArray<INamedTypeSymbol> ClosedGenerics) Candidates,
+				Compilation Compilation) source)
 		{
 			var compilation = source.Compilation;
 
@@ -199,12 +312,22 @@ namespace EgorLin.DIsolated.CodeGen
 			var seen = new HashSet<string>(StringComparer.Ordinal);
 			var candidates = new List<INamedTypeSymbol>();
 
-			foreach (var type in source.Candidates.Usage)
+			foreach (var type in source.Candidates.Pair2.Pair1.Usage)
 			{
 				Consider(type, seen, candidates);
 			}
 
-			foreach (var type in source.Candidates.Attributed)
+			foreach (var type in source.Candidates.Pair2.Pair1.Attributed)
+			{
+				Consider(type, seen, candidates);
+			}
+
+			foreach (var type in source.Candidates.Pair2.Installers)
+			{
+				Consider(type, seen, candidates);
+			}
+
+			foreach (var type in source.Candidates.ClosedGenerics)
 			{
 				Consider(type, seen, candidates);
 			}

@@ -3,30 +3,22 @@ using System.Collections.Generic;
 
 namespace EgorLin.DIsolated.Core
 {
-	internal static class TypeRegistry
+	internal static class TypeMeta<T>
 	{
-		private static readonly object Lock = new object();
-		private static readonly Dictionary<Type, int> Ids = new Dictionary<Type, int>();
-		private static int _nextId;
+		public static readonly Type Type = typeof(T);
 
-		internal static int GetId(Type type)
-		{
-			lock (Lock)
-			{
-				if (Ids.TryGetValue(type, out var id))
-				{
-					return id;
-				}
+		public static readonly bool IsEnumerable =
+			Type.IsGenericType && Type.GetGenericTypeDefinition() == typeof(IEnumerable<>);
 
-				id = _nextId++;
-				Ids.Add(type, id);
-				return id;
-			}
-		}
+		public static readonly Type ElementType = IsEnumerable ? Type.GetGenericArguments()[0] : null;
+
+		public static readonly IntPtr ElementId = ElementType != null ? ElementType.TypeHandle.Value : IntPtr.Zero;
+
+		public static readonly IntPtr Id = Type.TypeHandle.Value;
 	}
 
 	internal static class TypeId<T>
 	{
-		public static readonly int Value = TypeRegistry.GetId(typeof(T));
+		public static readonly IntPtr Value = TypeMeta<T>.Id;
 	}
 }

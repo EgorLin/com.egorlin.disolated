@@ -1,7 +1,10 @@
 #if UNITY_EDITOR
-using UnityEditor;
+using EgorLin.DIsolated.CodeGen;
+using EgorLin.DIsolated.Core;
 using EgorLin.DIsolated.Core.Extensions;
+using EgorLin.DIsolated.Injectors.Factories;
 using EgorLin.DIsolated.Injectors.Providers;
+using UnityEditor;
 
 namespace EgorLin.DIsolated.LifeCycle.Runners
 {
@@ -21,6 +24,10 @@ namespace EgorLin.DIsolated.LifeCycle.Runners
 				RunnerLifeCycleDiContainer.ClearAll();
 				ProviderInfoConstructorInjection.Clear();
 				ExtensionsEnumerable.Clear();
+				FactoryConstructorDependencies.Clear();
+				BindingDescriptorCache.Reset();
+				CodeGenDiagnostics.Clear();
+				ResolutionCycleGuard.Reset();
 			}
 		}
 	}

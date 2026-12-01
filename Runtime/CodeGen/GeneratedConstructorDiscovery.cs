@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using EgorLin.DIsolated.Injectors.Factories;
 
 namespace EgorLin.DIsolated.CodeGen
 {
@@ -19,6 +20,7 @@ namespace EgorLin.DIsolated.CodeGen
 			}
 
 			provider.RegisterConstructors(_registry);
+			FactoryConstructorDependencies.InvalidateGeneratedFactories();
 		}
 
 		internal static int RegisterFromAssembly(Assembly assembly)
@@ -86,6 +88,7 @@ namespace EgorLin.DIsolated.CodeGen
 		{
 			RegisteredProviders.Clear();
 			_registry = new GeneratedConstructorRegistry();
+			FactoryConstructorDependencies.InvalidateGeneratedFactories();
 		}
 	}
 }

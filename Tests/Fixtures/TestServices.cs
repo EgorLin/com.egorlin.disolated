@@ -259,4 +259,119 @@ namespace EgorLin.DIsolated.Tests.Fixtures
 
         public void Dispose() => _log.Add(_id);
     }
+
+    public sealed class ClosedGenericMarker
+    {
+    }
+
+    public interface IOuterService
+    {
+    }
+
+    public sealed class OuterService : IOuterService
+    {
+    }
+
+    public interface IMidService
+    {
+    }
+
+    public sealed class MidService : IMidService
+    {
+    }
+
+    public interface ILeafService
+    {
+    }
+
+    public sealed class LeafService : ILeafService
+    {
+    }
+
+    public sealed class MultiContractLifecycleService : IBar, ITickable, IDisposable
+    {
+        public int TickCount { get; private set; }
+        public int DisposeCount { get; private set; }
+
+        public void Tick() => TickCount++;
+
+        public void Dispose() => DisposeCount++;
+    }
+
+    public sealed class ParentResolvedBox
+    {
+        public IOuterService Outer { get; }
+
+        public ParentResolvedBox(IOuterService outer) => Outer = outer;
+    }
+
+    public sealed class TestLateTickable : ILateTickable
+    {
+        public int LateTickCount { get; private set; }
+
+        public void LateTick() => LateTickCount++;
+    }
+
+    public sealed class MultiContractLateTickableService : IBar, ILateTickable, IDisposable
+    {
+        public int LateTickCount { get; private set; }
+        public int DisposeCount { get; private set; }
+
+        public void LateTick() => LateTickCount++;
+
+        public void Dispose() => DisposeCount++;
+    }
+
+    public sealed class OrderRecordingTickable : ITickable
+    {
+        private readonly System.Collections.Generic.List<string> _log;
+
+        public OrderRecordingTickable(System.Collections.Generic.List<string> log) => _log = log;
+
+        public void Tick() => _log.Add("Tick");
+    }
+
+    public sealed class OrderRecordingLateTickable : ILateTickable
+    {
+        private readonly System.Collections.Generic.List<string> _log;
+
+        public OrderRecordingLateTickable(System.Collections.Generic.List<string> log) => _log = log;
+
+        public void LateTick() => _log.Add("LateTick");
+    }
+
+    public sealed class CycleA
+    {
+        public CycleA(CycleB b) { }
+    }
+
+    public sealed class CycleB
+    {
+        public CycleB(CycleA a) { }
+    }
+
+    public sealed class Cycle3A
+    {
+        public Cycle3A(Cycle3B b) { }
+    }
+
+    public sealed class Cycle3B
+    {
+        public Cycle3B(Cycle3C c) { }
+    }
+
+    public sealed class Cycle3C
+    {
+        public Cycle3C(Cycle3A a) { }
+    }
+
+    public sealed class SelfCycleMulti : IBar, IFoo
+    {
+        public SelfCycleMulti(IFoo foo) { }
+    }
+
+    public sealed class UnregisteredDepConsumer
+    {
+        public UnregisteredDepConsumer(INotRegistered missing) { }
+    }
 }

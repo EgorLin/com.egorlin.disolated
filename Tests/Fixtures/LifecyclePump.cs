@@ -10,6 +10,12 @@ namespace EgorLin.DIsolated.Tests.Fixtures
             typeof(Action),
             typeof(RunnerLifeCycleDiContainer).GetMethod("Update", BindingFlags.Static | BindingFlags.NonPublic));
 
+        private static readonly Action LateUpdate = (Action)Delegate.CreateDelegate(
+            typeof(Action),
+            typeof(RunnerLifeCycleDiContainer).GetMethod("LateUpdate", BindingFlags.Static | BindingFlags.NonPublic));
+
         public static void Pump() => Update();
+
+        public static void PumpLate() => LateUpdate();
     }
 }

@@ -70,10 +70,19 @@ namespace EgorLin.DIsolated.CodeGen
 					var parameterTypeName = parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 					var argumentName = "__arg" + i;
 					parameters.Add(parameterTypeName);
-					arguments.Add("(" + parameterTypeName + ")" + argumentName);
 
-					builder.Append("\t\t\tif (!__container.TryResolve(typeof(").Append(parameterTypeName)
-						.Append("), out var ").Append(argumentName).Append("))\n\t\t\t{\n");
+					if (parameter.Type.IsReferenceType)
+					{
+						arguments.Add(argumentName);
+						builder.Append("\t\t\tif (!__container.TryResolve<").Append(parameterTypeName)
+							.Append(">(out var ").Append(argumentName).Append("))\n\t\t\t{\n");
+					}
+					else
+					{
+						arguments.Add("(" + parameterTypeName + ")" + argumentName);
+						builder.Append("\t\t\tif (!__container.TryResolve(typeof(").Append(parameterTypeName)
+							.Append("), out var ").Append(argumentName).Append("))\n\t\t\t{\n");
+					}
 
 					if (parameter.HasExplicitDefaultValue && DefaultValueFormatter.TryFormat(parameter.ExplicitDefaultValue, parameter.Type, out var literal))
 					{

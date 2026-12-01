@@ -61,5 +61,25 @@ namespace EgorLin.DIsolated.Tests.PlayMode
 
             CollectionAssert.AreEqual(new[] { 1, 0 }, log);
         }
+
+        [UnityTest]
+        public IEnumerator Tickable_And_LateTickable_RunInOrder_ThroughPlayerLoop()
+        {
+            var log = new List<string>();
+            var container = new DiContainer();
+            container.BindInstance<ITickable>(new OrderRecordingTickable(log));
+            container.BindInstance<ILateTickable>(new OrderRecordingLateTickable(log));
+            container.Build();
+
+            yield return null;
+            yield return null;
+
+            container.Dispose();
+            yield return null;
+
+            Assert.GreaterOrEqual(log.Count, 2);
+            Assert.AreEqual("Tick", log[0]);
+            Assert.AreEqual("LateTick", log[1]);
+        }
     }
 }

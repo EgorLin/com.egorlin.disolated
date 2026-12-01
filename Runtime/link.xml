@@ -5,5 +5,7 @@
     <type fullname="EgorLin.DIsolated.CodeGen.GeneratedConstructorRegistry" preserve="all" />
     <type fullname="EgorLin.DIsolated.CodeGen.GeneratedConstructorDiscovery" preserve="all" />
     <type fullname="EgorLin.DIsolated.CodeGen.GeneratedConstructorProviderAttribute" preserve="all" />
+    <type fullname="EgorLin.DIsolated.CodeGen.GenerateConstructorAttribute" preserve="all" />
+    <type fullname="EgorLin.DIsolated.CodeGen.GenerateClosedGenericAttribute" preserve="all" />
   </assembly>
 </linker>
