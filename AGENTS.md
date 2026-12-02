@@ -10,7 +10,7 @@
 ## Assemblies
 - `Runtime/` → asmdef `com.egorlin.disolated`, root namespace `EgorLin.DIsolated`.
 - `Editor/` → asmdef `com.egorlin.disolated.Editor`, Editor-only, empty root namespace, references the Runtime asmdef by GUID.
-- Runtime depends on `com.egorlin.collections` (`EgorLin.Collections.Unsafe.FastList`) via GUID `035131e8c8163ea18905903ca60fc32d`. `package.json` `dependencies` is intentionally empty — don't infer deps from it; they only resolve inside the sandbox project.
+- Runtime has zero external package dependencies (`FastList<T>` is internalized under `Runtime/Collections/FastList.cs`). `package.json` `dependencies` is empty.
 - Commit a `.meta` for every new file/folder. asmdefs link by GUID, so never rename or regenerate `.meta` GUIDs.
 
 ## Architecture (not obvious from filenames)

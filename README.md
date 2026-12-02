@@ -18,14 +18,13 @@ A fast, lightweight, zero-reflection dependency injection container for **Unity 
 ## Requirements & Installation
 
 - **Unity:** `6000.3` or newer
-- **Required package:** [`com.egorlin.collections`](https://github.com/egorlin/com.egorlin.collections.git)
+- **External dependencies:** None
 
-Add both packages to your project's `Packages/manifest.json`:
+Add the package to your project's `Packages/manifest.json`:
 
 ```json
 {
   "dependencies": {
-    "com.egorlin.collections": "https://github.com/egorlin/com.egorlin.collections.git#1.0.1",
     "com.egorlin.disolated": "https://github.com/egorlin/com.egorlin.disolated.git#1.3.0"
   }
 }

@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using EgorLin.Collections.Unsafe;
+using EgorLin.DIsolated.Collections;
 using EgorLin.DIsolated.Core;
 using UnityEngine.LowLevel;
 using UnityEngine.PlayerLoop;
